@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Finance Manager</title>
+  <style>
+    :root{--bg:#f6f8fb;--card:#ffffff;--accent:#4f46e5;--muted:#6b7280;--success:#10b981;--danger:#ef4444}
+    *{box-sizing:border-box;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial}
+    body{margin:0;background:var(--bg);color:#111827}
+    .container{max-width:980px;margin:28px auto;padding:20px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(16,24,40,0.06)}
+    .grid{display:grid;gap:12px}
+    .grid.cols-3{grid-template-columns:repeat(3,1fr)}
+    .flex{display:flex;gap:10px;align-items:center}
+    label{font-size:13px;color:var(--muted)}
+    input,select,textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid #e6e9ef;font-size:14px}
+    button{background:var(--accent);color:white;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+    button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(79,70,229,0.12)}
+    .small{font-size:13px;padding:6px 8px}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:10px;text-align:left;border-bottom:1px solid #f1f3f6;font-size:14px}
+    .muted{color:var(--muted);font-size:13px}
+    .income{color:var(--success);font-weight:600}
+    .expense{color:var(--danger);font-weight:600}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .summary{display:flex;gap:12px;align-items:center}
+    .pill{background:#fff;padding:10px;border-radius:10px;min-width:150px}
+    .chart{width:100%;height:200px}
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+    @media (max-width:760px){.grid.cols-3{grid-template-columns:1fr} .summary{flex-direction:column;align-items:flex-start}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Student Finance Manager</h1>
+        <div class="muted">Track income, expenses, budgets & export data — saved locally in your browser.</div>
+      </div>
+      <div class="controls">
+        <button id="addSample" class="small ghost">Add Sample Data</button>
+        <button id="exportBtn" class="small">Export JSON</button>
+        <button id="importBtn" class="small ghost">Import JSON</button>
+        <input id="importFile" type="file" accept="application/json" style="display:none" />
+      </div>
+    </header>
+
+    <section class="grid cols-3" style="margin-bottom:14px">
+      <div class="card">
+        <div class="muted">Add transaction</div>
+        <form id="txForm">
+          <div style="margin-top:8px">
+            <label>Description</label>
+            <input id="desc" required placeholder="e.g., Pocket money, Coffee" />
+          </div>
+          <div style="margin-top:8px;display:grid;grid-template-columns:1fr 120px;gap:8px">
+            <div>
+              <label>Category</label>
+              <select id="category">
+                <option value="Food">Food</option>
+                <option value="Transport">Transport</option>
+                <option value="Books">Books</option>
+                <option value="Tuition">Tuition</option>
+                <option value="Entertainment">Entertainment</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label>Type</label>
+              <select id="type"><option value="expense">Expense</option><option value="income">Income</option></select>
+            </div>
+          </div>
+          <div style="margin-top:8px;display:grid;grid-template-columns:1fr 140px;gap:8px">
+            <div>
+              <label>Amount</label>
+              <input id="amount" type="number" step="0.01" required placeholder="0.00" />
+            </div>
+            <div>
+              <label>Date</label>
+              <input id="date" type="date" required />
+            </div>
+          </div>
+
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button type="submit">Add</button>
+            <button type="button" id="clearForm" class="ghost">Clear</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="muted">Summary</div>
+        <div class="summary" style="margin-top:8px">
+          <div class="pill">
+            <div class="muted">Balance</div>
+            <div id="balance" style="font-size:18px;font-weight:700;margin-top:6px">₹0.00</div>
+          </div>
+          <div class="pill">
+            <div class="muted">Total Income</div>
+            <div id="totalIncome" class="income" style="margin-top:6px">₹0.00</div>
+          </div>
+          <div class="pill">
+            <div class="muted">Total Expense</div>
+            <div id="totalExpense" class="expense" style="margin-top:6px">₹0.00</div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <label>Filter month</label>
+          <input id="filterMonth" type="month" />
+          <div style="margin-top:8px" class="muted">Tip: choose month to view only transactions in that month.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="muted">Category breakdown</div>
+        <canvas id="pieChart" class="chart"></canvas>
+        <div id="categoryList" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="muted">Transactions</div>
+        <div class="muted">You can edit/delete transactions</div>
+      </div>
+
+      <table id="txTable">
+        <thead><tr><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th>Date</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <footer class="muted">Open this file in your browser. Data stored locally in your browser's storage.</footer>
+  </div>
+
+  <script>
+    // --- Simple Student Finance Manager (single-file app) ---
+    const LS_KEY = 'student_finance_v1'
+    let transactions = []
+    const eles = {
+      txForm: document.getElementById('txForm'), desc: document.getElementById('desc'), category: document.getElementById('category'), type: document.getElementById('type'), amount: document.getElementById('amount'), date: document.getElementById('date'),
+      txTable: document.querySelector('#txTable tbody'), balance: document.getElementById('balance'), totalIncome: document.getElementById('totalIncome'), totalExpense: document.getElementById('totalExpense'), filterMonth: document.getElementById('filterMonth'), pieChart: document.getElementById('pieChart'), categoryList: document.getElementById('categoryList'), importFile: document.getElementById('importFile')
+    }
+
+    // initialize date input default to today
+    eles.date.value = new Date().toISOString().slice(0,10)
+
+    function load(){
+      try{
+        const raw = localStorage.getItem(LS_KEY)
+        transactions = raw ? JSON.parse(raw) : []
+      }catch(e){ transactions = [] }
+      render()
+    }
+
+    function save(){ localStorage.setItem(LS_KEY, JSON.stringify(transactions)) }
+
+    function addTransaction(tx){
+      tx.id = Date.now() + Math.random().toString(36).slice(2,8)
+      transactions.push(tx)
+      save(); render()
+    }
+
+    function editTransaction(id, updates){
+      const i = transactions.findIndex(t=>t.id===id); if(i>-1){ transactions[i] = {...transactions[i],...updates}; save(); render() }
+    }
+
+    function deleteTransaction(id){
+      transactions = transactions.filter(t=>t.id!==id); save(); render()
+    }
+
+    function formatMoney(v){
+      const sign = v<0 ? '-' : ''
+      const n = Math.abs(Number(v)||0).toFixed(2)
+      return sign + '₹' + Number(n).toLocaleString('en-IN')
+    }
+
+    function render(){
+      const monthFilter = eles.filterMonth.value // format YYYY-MM
+      let visible = transactions.slice().sort((a,b)=> new Date(b.date) - new Date(a.date))
+      if(monthFilter){ visible = visible.filter(t => t.date.slice(0,7) === monthFilter) }
+
+      // table
+      eles.txTable.innerHTML = ''
+      visible.forEach(tx=>{
+        const tr = document.createElement('tr')
+        tr.innerHTML = `<td>${escapeHtml(tx.desc)}</td><td>${escapeHtml(tx.category)}</td><td>${tx.type}</td><td class="${tx.type==='income'?'income':'expense'}">${formatMoney(tx.type==='expense' ? -tx.amount : tx.amount)}</td><td>${tx.date}</td><td><button class="small ghost" data-edit="${tx.id}">Edit</button> <button class="small" data-delete="${tx.id}">Delete</button></td>`
+        eles.txTable.appendChild(tr)
+      })
+
+      // summary
+      const totalIncomeVal = transactions.filter(t=>t.type==='income').reduce((s,t)=>s+Number(t.amount),0)
+      const totalExpenseVal = transactions.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0)
+      const balanceVal = totalIncomeVal - totalExpenseVal
+      eles.totalIncome.textContent = formatMoney(totalIncomeVal)
+      eles.totalExpense.textContent = formatMoney(-totalExpenseVal)
+      eles.balance.textContent = formatMoney(balanceVal)
+
+      // category breakdown (only expenses)
+      const catMap = {}
+      transactions.filter(t=>t.type==='expense').forEach(t=>{ catMap[t.category] = (catMap[t.category]||0)+Number(t.amount) })
+      renderPie(catMap)
+
+      // attach buttons
+      document.querySelectorAll('[data-delete]').forEach(btn=>btn.addEventListener('click',e=>{
+        const id = e.currentTarget.getAttribute('data-delete')
+        if(confirm('Delete this transaction?')) deleteTransaction(id)
+      }))
+      document.querySelectorAll('[data-edit]').forEach(btn=>btn.addEventListener('click',e=>{
+        const id = e.currentTarget.getAttribute('data-edit'); startEdit(id)
+      }))
+    }
+
+    function startEdit(id){
+      const tx = transactions.find(t=>t.id===id); if(!tx) return
+      eles.desc.value = tx.desc; eles.category.value = tx.category; eles.type.value = tx.type; eles.amount.value = tx.amount; eles.date.value = tx.date
+      // change form submit to save edit
+      const origText = eles.txForm.querySelector('button[type=submit]').textContent
+      const submitBtn = eles.txForm.querySelector('button[type=submit]')
+      submitBtn.textContent = 'Save'
+      submitBtn.dataset.editing = id
+    }
+
+    function escapeHtml(s){ return String(s).replace(/[&<>'"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":"&#39;",'"':'&quot;'}[c])) }
+
+    eles.txForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      const editingId = e.target.querySelector('button[type=submit]').dataset.editing
+      const tx = { desc: eles.desc.value.trim(), category: eles.category.value, type: eles.type.value, amount: Number(eles.amount.value)||0, date: eles.date.value }
+      if(!tx.desc || !tx.date || !tx.amount) { alert('Please fill description, date and amount'); return }
+      if(editingId){ editTransaction(editingId, tx); const submitBtn = e.target.querySelector('button[type=submit]'); submitBtn.textContent = 'Add'; delete submitBtn.dataset.editing; eles.txForm.reset(); eles.date.value = new Date().toISOString().slice(0,10); return }
+      addTransaction(tx);
+      e.target.reset(); eles.date.value = new Date().toISOString().slice(0,10)
+    })
+
+    document.getElementById('clearForm').addEventListener('click', ()=>{ eles.txForm.reset(); eles.date.value = new Date().toISOString().slice(0,10); const submitBtn = eles.txForm.querySelector('button[type=submit]'); submitBtn.textContent='Add'; delete submitBtn.dataset.editing })
+
+    // filter month change
+    eles.filterMonth.addEventListener('input', ()=> render())
+
+    // export/import
+    document.getElementById('exportBtn').addEventListener('click', ()=>{
+      const dataStr = JSON.stringify(transactions, null, 2)
+      const blob = new Blob([dataStr], {type:'application/json'})
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a'); a.href=url; a.download='student_finance_export.json'; a.click(); URL.revokeObjectURL(url)
+    })
+
+    document.getElementById('importBtn').addEventListener('click', ()=> document.getElementById('importFile').click())
+    eles.importFile.addEventListener('change', e=>{
+      const f = e.target.files[0]; if(!f) return
+      const r = new FileReader(); r.onload = ()=>{
+        try{ const data = JSON.parse(r.result); if(Array.isArray(data)){ transactions = data; save(); render(); alert('Imported successfully') } else alert('Invalid file') }catch(err){ alert('Invalid JSON') }
+      }; r.readAsText(f)
+    })
+
+    // Add sample data
+    document.getElementById('addSample').addEventListener('click', ()=>{
+      const sample = [
+        {desc:'Pocket money', category:'Other', type:'income', amount:1500, date:todayOffset(-3)},
+        {desc:'Canteen', category:'Food', type:'expense', amount:80, date:todayOffset(-2)},
+        {desc:'Bus pass', category:'Transport', type:'expense', amount:200, date:todayOffset(-10)},
+        {desc:'Part-time job', category:'Other', type:'income', amount:2500, date:todayOffset(-12)},
+        {desc:'Textbooks', category:'Books', type:'expense', amount:700, date:todayOffset(-20)},
+      ]
+      transactions = transactions.concat(sample.map(s=>({...s, id: Date.now()+Math.random().toString(36).slice(2,8)})))
+      save(); render();
+    })
+
+    function todayOffset(days){ const d = new Date(); d.setDate(d.getDate()+days); return d.toISOString().slice(0,10) }
+
+    // simple pie chart renderer
+    function renderPie(catMap){
+      const canvas = eles.pieChart; const ctx = canvas.getContext('2d')
+      const DPR = window.devicePixelRatio || 1
+      canvas.width = canvas.clientWidth * DPR; canvas.height = canvas.clientHeight * DPR; ctx.scale(DPR,DPR)
+      ctx.clearRect(0,0,canvas.clientWidth, canvas.clientHeight)
+      const entries = Object.entries(catMap)
+      const total = entries.reduce((s,p)=>s+p[1],0)
+      const centerX = canvas.clientWidth/2; const centerY = canvas.clientHeight/2-10; const radius = Math.min(centerX, centerY)-10
+      if(entries.length===0){ ctx.font='14px sans-serif'; ctx.fillStyle='#9ca3af'; ctx.fillText('No expense data', 12, centerY); eles.categoryList.innerHTML = '' ; return }
+      // generate colors deterministically
+      const colors = entries.map((e,i)=> stringToColor(e[0], i))
+      let startAngle = -Math.PI/2
+      entries.forEach(([,value],i)=>{
+        const slice = value/total * Math.PI*2
+        ctx.beginPath(); ctx.moveTo(centerX,centerY); ctx.arc(centerX,centerY, radius, startAngle, startAngle+slice); ctx.closePath(); ctx.fillStyle = colors[i]; ctx.fill()
+        startAngle += slice
+      })
+      // legend
+      eles.categoryList.innerHTML = entries.map((e,i)=>`<div style="display:flex;justify-content:space-between;padding:6px 0"><div><span style='display:inline-block;width:12px;height:12px;background:${colors[i]};border-radius:3px;margin-right:8px;vertical-align:middle'></span>${escapeHtml(e[0])}</div><div class="muted">₹${Number(e[1]).toFixed(2)}</div></div>`).join('')
+    }
+
+    function stringToColor(s, idx){
+      // simple color palette based on hash
+      const palette = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4','#f97316']
+      let h = 0; for(let i=0;i<s.length;i++) h = (h<<5)-h + s.charCodeAt(i)
+      return palette[Math.abs(h + idx) % palette.length]
+    }
+
+    // init
+    load()
+  </script>
+</body>
+</html>
